@@ -46,6 +46,13 @@
 
 		<script src="https://rawcdn.githack.com/mrdoob/three.js/r87/examples/js/Detector.js"></script>
 
+		<script src="https://rawcdn.githack.com/mrdoob/three.js/r87/examples/js/postprocessing/EffectComposer.js"></script>
+		<script src="https://rawcdn.githack.com/mrdoob/three.js/r87/examples/js/postprocessing/RenderPass.js"></script>
+		<script src="https://rawcdn.githack.com/mrdoob/three.js/r87/examples/js/postprocessing/ShaderPass.js"></script>
+		<script src="https://rawcdn.githack.com/mrdoob/three.js/r87/examples/js/shaders/CopyShader.js"></script>
+		<script src="https://rawcdn.githack.com/mrdoob/three.js/r87/examples/js/shaders/LuminosityHighPassShader.js"></script>
+		<script src="https://rawcdn.githack.com/mrdoob/three.js/r87/examples/js/postprocessing/UnrealBloomPass.js"></script>
+
 		<script>
 
 			var container;
@@ -54,6 +61,7 @@
 			var helper, loader;
 			var clickableCubes = [];
 			var eyesSensor;
+			var bloomPass, composer;
 
 			var ready = false;
 			var debug = false;
@@ -278,11 +286,11 @@
 
 				scene = new THREE.Scene();
 
-				var ambient = new THREE.AmbientLight( 0x666666 );
+				var ambient = new THREE.AmbientLight( 0x777777 );
 				scene.add( ambient );
 
-				var directionalLight = new THREE.DirectionalLight( 0x887766 );
-				directionalLight.position.set( -1, 1, 1 ).normalize();
+				var directionalLight = new THREE.DirectionalLight( 0x999999, 0.85 );
+				directionalLight.position.set( 20, 40, 10 );
 				scene.add( directionalLight );
 
 				//
@@ -290,10 +298,26 @@
 				renderer = new THREE.WebGLRenderer( { antialias: true } );
 				renderer.setPixelRatio( window.devicePixelRatio );
 				renderer.setSize( window.innerWidth, window.innerHeight );
-				renderer.setClearColor( new THREE.Color( 0xffffff ) );
+				renderer.setClearColor( new THREE.Color( 0x3c3c3a ) );
 				container.appendChild( renderer.domElement );
 
 				effect = new THREE.OutlineEffect( renderer );
+
+				// Bloom 泛光后处理（APlayBox 同款）
+				bloomPass = new THREE.UnrealBloomPass(
+					new THREE.Vector2( window.innerWidth, window.innerHeight ),
+					0.8,  // strength
+					0.5,  // radius
+					0.1   // threshold
+				);
+
+				var copyShader = new THREE.ShaderPass( THREE.CopyShader );
+				copyShader.renderToScreen = true;
+
+				composer = new THREE.EffectComposer( renderer );
+				composer.setSize( window.innerWidth, window.innerHeight );
+				composer.addPass( bloomPass );
+				composer.addPass( copyShader );
 
 				// model
 
@@ -515,6 +539,7 @@
 				camera.updateProjectionMatrix();
 
 				effect.setSize( window.innerWidth, window.innerHeight );
+				composer.setSize( window.innerWidth, window.innerHeight );
 
 			}
 
@@ -538,7 +563,8 @@
 
 				}
 
-				effect.render( scene, camera );
+				effect.render( scene, camera, composer.readBuffer );
+				composer.render();
 
 			}
 
